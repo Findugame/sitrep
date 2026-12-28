@@ -1,0 +1,29 @@
+# Publishes Sitrep-setup.exe when the "publication" branch moves.
+# Every installed Sitrep then finds the new version by itself.
+name: Release
+
+on:
+  push:
+    branches: [publication]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v6
+    - name: Publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        version=$(cat VERSION)
+        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        cp Sitrep-setup.exe "Sitrep-$version-setup.exe"
+        hash=$(sha256sum Sitrep-setup.exe | cut -d' ' -f1)
+        printf '{"version":"%s","sha256":"%s"}\n' "$version" "$hash" > latest.json
+        gh release create "v$version" latest.json Sitrep-setup.exe "Sitrep-$version-setup.exe" \
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest \
+          --title "Sitrep $version" --notes-file notes.md
